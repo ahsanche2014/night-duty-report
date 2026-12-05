@@ -8,6 +8,7 @@ and generate a one-sheet Excel report (photos embedded) to share on WhatsApp.
 - First open: one-time profile (name, designation), pre-fills every report. No login or server.
 - Each user can add or remove buildings and floors; changes stay on that phone only. Removed items can be restored.
 - Settings backup file (profile + building list) to move to a new phone.
+- Review screen before every send: check details, edit any finding, then confirm.
 - Photos are compressed to ~100 KB each so the Excel stays WhatsApp-friendly.
 
 ## Change buildings / floors

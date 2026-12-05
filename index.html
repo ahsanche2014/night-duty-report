@@ -106,6 +106,15 @@
   .madd { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px; }
   .madd h3 { font-size: 14px; margin: 10px 0 0; color: var(--brand); }
   #askMsg { margin: 12px 0 4px; }
+  .rv-head { display: grid; gap: 4px; background: #f5f8fc; border-radius: 8px; padding: 10px; margin: 8px 0; }
+  .rv-head div { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+  .rv-head span { color: var(--muted); }
+  .rv-head b { text-align: right; }
+  .rv-warn { background: #fff4e5; color: #8a4b00; border-radius: 8px; padding: 8px 10px; font-size: 14px; font-weight: 600; }
+  .rv-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .rv-item .body { flex: 1; min-width: 0; }
+  .rv-n { font-weight: 700; color: var(--muted); min-width: 18px; }
+  .thumbs.sm .t { width: 44px; height: 44px; }
   .profile-row { display: flex; justify-content: space-between; align-items: center; gap: 8px;
     background: #f5f8fc; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
   .credit { padding: 6px 0 0; }
@@ -230,6 +239,18 @@
     <div class="err" id="pErr"></div>
   </div>
   <div class="d-foot"><button type="button" class="btn-primary" id="pSave">Save</button></div>
+</dialog>
+
+<dialog id="rDialog">
+  <div class="d-head">Review before sending</div>
+  <div class="d-body">
+    <p class="muted sm help">Check everything once. Tap <b>Edit</b> to correct a finding, or <b>Back</b> to change anything else.</p>
+    <div id="rBody"></div>
+  </div>
+  <div class="d-foot">
+    <button type="button" class="btn-secondary" id="rBack">← Back</button>
+    <button type="button" class="btn-primary" id="rOk">Confirm</button>
+  </div>
 </dialog>
 
 <dialog id="askDialog">

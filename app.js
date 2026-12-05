@@ -608,16 +608,12 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
-  $("dlBtn").addEventListener("click", async () => {
-    const file = await makeFile(); if (!file) return;
-    download(file); toast(`Saved: ${file.name}`);
-  });
   // Web apps cannot open WhatsApp or Gmail directly with an attachment, so both buttons open the
   // phone's share menu with the Excel attached; the user taps WhatsApp or the mail app there.
-  async function shareFile(via) {
-    const file = await makeFile(); if (!file) return;
+  async function shareFile(file, via) {
     const subject = `Control Duty Report - ${fmtDate(state.date)} - ${state.officer.trim()}`;
     const body = `${subject}\n${state.findings.length} findings. Excel report attached.`;
+    if (via === "dl") { download(file); return toast(`Saved: ${file.name}`); }
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       toast(via === "mail" ? "Select Gmail / Outlook / Mail" : "Select WhatsApp", 3000);
       try {
@@ -631,8 +627,53 @@
       toast("File downloaded. Attach it to the email.", 5000);
     } else toast("File downloaded. Attach it in WhatsApp.", 5000);
   }
-  $("waBtn").addEventListener("click", () => shareFile("wa"));
-  $("mailBtn").addEventListener("click", () => shareFile("mail"));
+
+  // ---------------- Review before sending ----------------
+  // Every export goes through a review screen: the officer checks details, findings and photos,
+  // can jump back to edit any finding, and only then confirms. The Excel is prepared while the
+  // review is open, so the Confirm tap opens the share menu straight away.
+  let review = null; // { via, file }
+  const VIA = { wa: "Send via WhatsApp", mail: "Send via Email", dl: "Download Excel" };
+  async function openReview(via) {
+    const err = validate();
+    if (err) return toast(err, 3000);
+    const file = await makeFile(); if (!file) return;
+    review = { via, file };
+    const list = sortedFindings(), noPhoto = list.filter((f) => !f.photos.length).length;
+    const nPh = list.reduce((a, f) => a + f.photos.length, 0);
+    let html = `<div class="rv-head">
+      <div><span>Duty Officer</span><b>${esc(state.officer.trim())}</b></div>
+      <div><span>Date</span><b>${esc(fmtDate(state.date))}</b></div>
+      <div><span>Accompanied By</span><b>${esc(state.team.trim() || "-")}</b></div>
+      <div><span>Total</span><b>${list.length} findings, ${nPh} photos</b></div></div>`;
+    if (noPhoto) html += `<div class="rv-warn">⚠ ${noPhoto} finding(s) have no photo.</div>`;
+    let last = null, n = 0;
+    for (const f of list) {
+      if (f.building !== last) { html += `<div class="group-title">${esc(f.building)}</div>`; last = f.building; }
+      html += `<div class="rv-item"><div class="rv-n">${++n}</div><div class="body">
+          <div class="floor">${esc(f.floor || "-")}</div><div class="text">${esc(f.text)}</div>
+          <div class="thumbs sm">${f.photos.map((p) => `<div class="t"><img src="${p.data}" alt=""></div>`).join("")}</div></div>
+        <button class="btn-secondary sm" data-redit="${f.id}">Edit</button></div>`;
+    }
+    $("rBody").innerHTML = html;
+    $("rOk").textContent = "✓ " + VIA[via];
+    $("rOk").className = via === "wa" ? "btn-wa" : "btn-primary";
+    $("rDialog").showModal();
+  }
+  $("rBody").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-redit]"); if (!b) return;
+    $("rDialog").close(); review = null; openDialog(b.dataset.redit);
+    toast("After saving, tap Send again to review.", 3500);
+  });
+  $("rBack").addEventListener("click", () => { $("rDialog").close(); review = null; });
+  $("rOk").addEventListener("click", () => {
+    if (!review) return;
+    const { file, via } = review; review = null; $("rDialog").close();
+    shareFile(file, via); // called directly from the tap, so the share menu is allowed to open
+  });
+  $("dlBtn").addEventListener("click", () => openReview("dl"));
+  $("waBtn").addEventListener("click", () => openReview("wa"));
+  $("mailBtn").addEventListener("click", () => openReview("mail"));
 
   // ---------------- Start new report: 2 steps + backup that can be restored ----------------
   $("newBtn").addEventListener("click", async () => {
