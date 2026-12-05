@@ -1,7 +1,7 @@
 // =====================================================================
 // NIGHT DUTY REPORT - CONFIGURATION
 // Edit only this file to change buildings, floors or report title.
-// After editing, also bump CACHE_VERSION in sw.js so phones get the update.
+// After editing, bump CACHE_VERSION in sw.js and the ?v= numbers in index.html.
 // =====================================================================
 
 window.APP_CONFIG = {

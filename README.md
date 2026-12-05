@@ -13,7 +13,7 @@ and generate a one-sheet Excel report (photos embedded) to share on WhatsApp.
 - Photos are compressed to ~100 KB each so the Excel stays WhatsApp-friendly.
 
 ## Change buildings / floors
-Edit `config.js` only. Then bump `CACHE_VERSION` in `sw.js` (e.g. `ndr-v2`) so phones pick up the change.
+Edit `config.js` only. Then bump `CACHE_VERSION` in `sw.js` and the `?v=` numbers in `index.html` so phones pick up the change.
 
 ## Excel layout
 SL | Building | Floor / Area | Finding | Photos (2 per row; more photos continue on extra rows).
