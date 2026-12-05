@@ -1,6 +1,6 @@
 # Control Duty Report (PWA)
 
-Phone app for control duty officers to log building-wise housekeeping findings with photos
+Phone app for control duty officers to log building-wise night surveillance findings (housekeeping, safety, security, working environment) with photos
 and generate a one-sheet Excel report (photos embedded) to share on WhatsApp.
 
 - Everything runs on the phone: no server, no database, no login.
