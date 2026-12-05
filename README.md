@@ -1,0 +1,18 @@
+# Night Duty Report (PWA)
+
+Phone app for night control duty officers to log building-wise housekeeping findings with photos
+and generate a one-sheet Excel report (photos embedded) to share on WhatsApp.
+
+- Everything runs on the phone: no server, no database, no login.
+- Works offline after the first open. Drafts auto-save on the phone (IndexedDB).
+- Photos are compressed to ~100 KB each so the Excel stays WhatsApp-friendly.
+
+## Change buildings / floors
+Edit `config.js` only. Then bump `CACHE_VERSION` in `sw.js` (e.g. `ndr-v2`) so phones pick up the change.
+
+## Excel layout
+SL | Building | Floor / Area | Finding | Photos (2 per row; more photos continue on extra rows).
+Building cell is merged across all its findings. A4 portrait, fit to width.
+
+## Install on phone
+Open the link in Chrome (Android) or Safari (iPhone) > menu > "Add to Home Screen".

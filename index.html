@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f4e79">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Night Duty">
+<title>Night Duty Report</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root {
+    --brand: #1f4e79; --brand-2: #2e75b6; --bg: #f2f4f7; --card: #fff;
+    --text: #1d2430; --muted: #667085; --line: #d0d5dd; --danger: #c0392b; --ok: #1e7e34;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--brand); color: #fff; padding: 14px 16px calc(14px) ; position: sticky; top: 0; z-index: 5;
+    padding-top: calc(14px + env(safe-area-inset-top)); }
+  header h1 { margin: 0; font-size: 18px; }
+  header .sub { font-size: 12px; opacity: .85; }
+  main { max-width: 640px; margin: 0 auto; padding: 12px 12px 140px; }
+  .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px;
+    box-shadow: 0 1px 2px rgba(16,24,40,.06); }
+  .card h2 { margin: 0 0 10px; font-size: 15px; color: var(--brand); }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+  label .hint { font-weight: 400; color: var(--muted); }
+  input[type=text], input[type=date], select, textarea {
+    width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 8px;
+    font: inherit; background: #fff; color: var(--text); }
+  textarea { min-height: 80px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand-2); border-color: transparent; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 12px 14px; cursor: pointer; font-weight: 600; }
+  .btn-primary { background: var(--brand); color: #fff; }
+  .btn-secondary { background: #e4ebf5; color: var(--brand); }
+  .btn-ghost { background: transparent; color: var(--muted); padding: 8px; }
+  .btn-danger { background: #fdecea; color: var(--danger); }
+  .btn-wa { background: #25d366; color: #fff; }
+  .btn-mail { background: #2e75b6; color: #fff; }
+  .bottom button { padding: 12px 6px; }
+  .btn-block { width: 100%; }
+  button:disabled { opacity: .5; }
+  .group-title { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase;
+    letter-spacing: .04em; margin: 16px 4px 6px; }
+  .finding { display: flex; gap: 10px; align-items: flex-start; }
+  .finding .body { flex: 1; min-width: 0; }
+  .finding .floor { font-size: 12px; color: var(--brand-2); font-weight: 600; }
+  .finding .text { white-space: pre-wrap; word-wrap: break-word; margin: 2px 0 6px; }
+  .finding .actions { display: flex; flex-direction: column; gap: 4px; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .thumbs .t { position: relative; width: 64px; height: 64px; border-radius: 6px; overflow: hidden; background: #ddd; }
+  .thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumbs .x { position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; padding: 0; border-radius: 50%;
+    background: rgba(0,0,0,.65); color: #fff; font-size: 14px; line-height: 22px; }
+  .empty { text-align: center; color: var(--muted); padding: 22px 8px; }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line);
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); z-index: 6; }
+  .bottom .inner { max-width: 640px; margin: 0 auto; display: flex; gap: 8px; }
+  .bottom .inner > * { flex: 1; }
+  .status { font-size: 12px; color: var(--muted); text-align: right; margin-top: 4px; }
+  dialog { border: 0; border-radius: 14px; padding: 0; width: min(560px, 96vw); max-height: 92vh; }
+  dialog::backdrop { background: rgba(16,24,40,.55); }
+  dialog .d-head { padding: 14px 16px; border-bottom: 1px solid var(--line); font-weight: 700; color: var(--brand); }
+  dialog .d-body { padding: 4px 16px 16px; overflow: auto; max-height: calc(92vh - 130px); }
+  dialog .d-foot { padding: 12px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; }
+  dialog .d-foot > * { flex: 1; }
+  .photo-btns { display: flex; gap: 8px; margin-bottom: 8px; }
+  .photo-btns > * { flex: 1; }
+  .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: #1d2430; color: #fff;
+    padding: 10px 16px; border-radius: 20px; font-size: 14px; z-index: 20; opacity: 0; transition: opacity .2s;
+    pointer-events: none; max-width: 90vw; text-align: center; }
+  .toast.show { opacity: 1; }
+  .err { color: var(--danger); font-size: 13px; margin-top: 6px; }
+  .hidden { display: none !important; }
+  .btn-danger-solid { background: var(--danger); color: #fff; }
+  .sm { font-size: 13px; }
+  button.sm { padding: 7px 10px; border-radius: 8px; }
+  .muted { color: var(--muted); }
+  .danger { color: var(--danger); }
+  .warn { color: var(--danger); font-weight: 600; }
+  .qadd { background: #f5f8fc; border: 1px dashed var(--brand-2); border-radius: 8px; padding: 2px 10px 10px; margin-top: 8px; }
+  .check { display: flex; gap: 8px; align-items: center; font-weight: 500; margin: 6px 0 10px; }
+  .check input { width: 20px; height: 20px; }
+  .mrow { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+  .mhead { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .tag { font-size: 11px; background: #eef1f5; color: var(--muted); border-radius: 10px; padding: 2px 8px; white-space: nowrap; }
+  .tag.own { background: #e6f4ea; color: var(--ok); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .chip { font-size: 13px; background: #eef1f5; border-radius: 14px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 4px; }
+  .chip.own { background: #e6f4ea; }
+  .chip-x { background: none; padding: 0 2px; color: var(--danger); font-size: 16px; line-height: 1; }
+  .mact { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .finline { display: flex; gap: 6px; margin-top: 8px; }
+  .finline input { flex: 1; padding: 8px 10px; }
+  .madd { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px; }
+  .madd h3 { font-size: 14px; margin: 10px 0 0; color: var(--brand); }
+  #askMsg { margin: 12px 0 4px; }
+  .credit { padding: 6px 0 0; }
+  .sig-head { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .sig { display: flex; gap: 14px; align-items: center; }
+  .sig-photo { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex: none;
+    box-shadow: 0 0 0 3px #fff, 0 0 0 5px #c62828; }
+  .sig-text { border-left: 3px solid #c62828; padding-left: 12px; }
+  .sig-name { font-weight: 800; font-size: 20px; letter-spacing: .02em; color: var(--text); text-transform: uppercase; line-height: 1.15; }
+  .sig-role { font-size: 14px; color: var(--muted); margin-top: 2px; }
+  .sig-units { margin-top: 4px; font-size: 12px; font-weight: 700; color: #c62828; }
+  .sig-units span + span::before { content: "|"; color: #d0d5dd; margin: 0 6px; font-weight: 400; }
+  .cbtn.wa { background: #e7f8ee; color: #128c4a; }
+  .contact { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .cnote { font-size: 13px; color: var(--muted); margin-bottom: 8px !important; }
+  .cbtn { display: block; text-decoration: none; background: #e4ebf5; color: var(--brand); font-weight: 600;
+    border-radius: 10px; padding: 11px 12px; margin-top: 6px; word-break: break-all; }
+  .credit-foot { text-align: center; font-size: 11px; color: var(--muted); padding: 4px 0 8px; }
+  header { user-select: none; -webkit-user-select: none; }
+  .busy { position: fixed; inset: 0; background: rgba(255,255,255,.75); display: flex; align-items: center;
+    justify-content: center; z-index: 30; font-weight: 600; color: var(--brand); }
+</style>
+</head>
+<body>
+<header id="hdr">
+  <h1>Night Duty Report</h1>
+  <div class="sub">Housekeeping findings · Excel report with photos</div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>1. Duty Details</h2>
+    <label for="officer">Duty Officer Name <span class="hint">(আপনার নাম)</span></label>
+    <input id="officer" type="text" autocomplete="name" placeholder="e.g. Md. Rahim">
+    <label for="date">Duty Date <span class="hint">(যে রাতে ডিউটি শুরু)</span></label>
+    <input id="date" type="date">
+    <label for="team">Accompanied By <span class="hint">(সাথে কে ছিল, optional)</span></label>
+    <input id="team" type="text" placeholder="e.g. Karim (Security), Hasan (Admin)">
+  </section>
+
+  <section class="card">
+    <h2>2. Findings</h2>
+    <div id="findingList"></div>
+    <button id="addBtn" class="btn-primary btn-block" style="margin-top:10px">+ Add Finding</button>
+  </section>
+
+  <section class="card">
+    <h2>3. Settings</h2>
+    <button id="manageBtn" class="btn-secondary btn-block">⚙ Buildings &amp; Floors (add your own)</button>
+    <div style="height:8px"></div>
+    <button id="restoreBtn" class="btn-secondary btn-block hidden">↺ Restore previous report</button>
+    <div style="height:8px"></div>
+    <button id="newBtn" class="btn-danger btn-block">Start New Report</button>
+    <div class="status" id="saveStatus"></div>
+  </section>
+  <div class="credit-foot hidden" id="creditFoot"></div>
+</main>
+
+<div class="bottom">
+  <div class="inner">
+    <button id="dlBtn" class="btn-secondary">⬇ Excel</button>
+    <button id="waBtn" class="btn-wa">WhatsApp</button>
+    <button id="mailBtn" class="btn-mail">✉ Email</button>
+  </div>
+</div>
+
+<dialog id="fDialog">
+  <form method="dialog" id="fForm">
+    <div class="d-head" id="fTitle">Add Finding</div>
+    <div class="d-body">
+      <label for="fBuilding">Building</label>
+      <select id="fBuilding"></select>
+      <label for="fFloor">Floor / Area</label>
+      <select id="fFloor"></select>
+      <div id="qAdd" class="qadd hidden">
+        <label for="qInput" id="qLabel">New name</label>
+        <div class="row"><input id="qInput" type="text" autocomplete="off" maxlength="60"></div>
+        <div class="row" style="margin-top:6px">
+          <button type="button" class="btn-secondary" id="qCancel">Cancel</button>
+          <button type="button" class="btn-primary" id="qSave">Add</button>
+        </div>
+        <div class="err" id="qErr"></div>
+      </div>
+      <label for="fText">Finding <span class="hint">(সমস্যাটা লিখুন)</span></label>
+      <textarea id="fText" placeholder="e.g. Waste bin overflowing near lift lobby"></textarea>
+      <label>Photos <span class="hint">(একাধিক ছবি দেওয়া যাবে)</span></label>
+      <div class="photo-btns">
+        <button type="button" class="btn-secondary" id="camBtn">📷 Camera</button>
+        <button type="button" class="btn-secondary" id="galBtn">🖼 Gallery</button>
+      </div>
+      <input id="camInput" type="file" accept="image/*" capture="environment" class="hidden">
+      <input id="galInput" type="file" accept="image/*" multiple class="hidden">
+      <div class="thumbs" id="fThumbs"></div>
+      <div class="err" id="fErr"></div>
+    </div>
+    <div class="d-foot">
+      <button type="button" class="btn-secondary" id="fCancel">Cancel</button>
+      <button type="submit" class="btn-primary" id="fSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="askDialog">
+  <div class="d-head" id="askTitle"></div>
+  <div class="d-body">
+    <p id="askMsg"></p>
+    <div id="askPhraseWrap" class="hidden">
+      <label for="askPhrase">Type <b id="askPhraseWord"></b> to confirm</label>
+      <input id="askPhrase" type="text" autocomplete="off" autocapitalize="characters">
+    </div>
+  </div>
+  <div class="d-foot">
+    <button type="button" class="btn-secondary" id="askCancel">Cancel</button>
+    <button type="button" class="btn-primary" id="askOk">OK</button>
+  </div>
+</dialog>
+
+<dialog id="mDialog">
+  <div class="d-head">Buildings &amp; Floors</div>
+  <div class="d-body">
+    <p class="muted sm">Built-in list comes with the app. Anything you add is saved only on this phone.</p>
+    <label class="check"><input type="checkbox" id="mHide"> Hide built-in buildings (use only my own list)</label>
+    <div id="mList"></div>
+    <div class="madd">
+      <h3>Add a building</h3>
+      <label for="mName">Building name</label>
+      <input id="mName" type="text" maxlength="60" placeholder="e.g. Building 22">
+      <label for="mFloors">Floors / areas <span class="hint">(optional, separate with comma)</span></label>
+      <input id="mFloors" type="text" placeholder="e.g. Ground Floor, 1st Floor, Store">
+      <div class="err" id="mErr"></div>
+      <button type="button" class="btn-primary btn-block" id="mAdd" style="margin-top:10px">+ Add Building</button>
+    </div>
+  </div>
+  <div class="d-foot"><button type="button" class="btn-secondary" id="mClose">Done</button></div>
+</dialog>
+
+<dialog id="aboutDialog">
+  <div class="d-head">About this app</div>
+  <div class="d-body">
+    <div id="aboutAsk">
+      <label for="aboutKey">Keyword</label>
+      <input id="aboutKey" type="text" autocomplete="off" autocapitalize="off">
+      <div class="err" id="aboutErr"></div>
+    </div>
+    <div id="aboutCredit" class="credit hidden"></div>
+  </div>
+  <div class="d-foot">
+    <button type="button" class="btn-secondary" id="aboutClose">Close</button>
+    <button type="button" class="btn-primary" id="aboutOk">Open</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+<div class="busy hidden" id="busy">Working...</div>
+
+<script src="config.js"></script>
+<script src="vendor/exceljs.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
