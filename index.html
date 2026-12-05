@@ -132,7 +132,13 @@
   .cnote { font-size: 13px; color: var(--muted); margin-bottom: 8px !important; }
   .cbtn { display: block; text-decoration: none; background: #e4ebf5; color: var(--brand); font-weight: 600;
     border-radius: 10px; padding: 11px 12px; margin-top: 6px; word-break: break-all; }
-  .credit-foot { text-align: center; font-size: 11px; color: var(--muted); padding: 4px 0 8px; }
+  .credit-foot { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 12px; padding: 10px 12px;
+    margin: 4px 0 12px; cursor: pointer; box-shadow: 0 1px 2px rgba(16,24,40,.06); flex-wrap: wrap; }
+  .credit-foot img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #c62828; }
+  .credit-foot span { display: flex; flex-direction: column; flex: 1; min-width: 150px; line-height: 1.25; }
+  .credit-foot small { font-size: 11px; color: var(--muted); }
+  .credit-foot b { font-size: 15px; color: var(--text); }
+  .credit-foot em { font-style: normal; font-size: 12px; color: var(--brand-2); font-weight: 600; }
   header { user-select: none; -webkit-user-select: none; }
   .busy { position: fixed; inset: 0; background: rgba(255,255,255,.75); display: flex; align-items: center;
     justify-content: center; z-index: 30; font-weight: 600; color: var(--brand); }
@@ -176,6 +182,8 @@
     <input id="loadInput" type="file" accept=".json,application/json" class="hidden">
     <p class="muted sm" style="margin:6px 2px 0">Your profile and building list are saved only on this phone.
       Backup is useful when you change phone or clear the browser.</p>
+    <div style="height:8px"></div>
+    <button id="aboutBtn" class="btn-secondary btn-block">ℹ About &amp; Suggestions</button>
     <div style="height:8px"></div>
     <button id="newBtn" class="btn-danger btn-block">Start New Report</button>
     <div class="status" id="saveStatus"></div>

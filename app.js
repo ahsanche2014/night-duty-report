@@ -705,7 +705,7 @@
     fillHeader(); render(); save(true); await refreshRestore(); toast("Previous report restored");
   });
 
-  // ---------------- Creator credit (hidden, keyword) ----------------
+  // ---------------- Creator credit ----------------
   const CR = CFG.credit || {};
   function creditHtml() {
     const units = (CR.units || []).map((u) => `<span>${esc(u)}</span>`).join("");
@@ -728,14 +728,28 @@
     }
     return h;
   }
-  if (CR.showFooter && CR.name) {
-    $("creditFoot").textContent = `${CR.heading || "Developed by"} ${CR.name}`; $("creditFoot").classList.remove("hidden");
+  function openCard() {
+    $("aboutCredit").innerHTML = creditHtml();
+    $("aboutAsk").classList.add("hidden"); $("aboutOk").classList.add("hidden"); $("aboutCredit").classList.remove("hidden");
+    $("aboutDialog").showModal();
   }
+  // Visible credit at the bottom of the app; tap it to open the full card with contact buttons.
+  if (CR.showFooter && CR.name) {
+    $("creditFoot").innerHTML = `${CR.photo ? `<img src="${esc(CR.photo)}" alt="">` : ""}
+      <span><small>${esc(CR.heading || "Developed by")}</small><b>${esc(CR.name)}</b>
+      <small>${esc(CR.role || "")}${CR.units && CR.units.length ? " · " + esc(CR.units.join(" | ")) : ""}</small></span>
+      <em>Suggestions? Tap here</em>`;
+    $("creditFoot").classList.remove("hidden");
+    $("creditFoot").addEventListener("click", openCard);
+  }
+  $("aboutBtn").addEventListener("click", openCard);
+  // Hidden shortcut: tap the title bar 5 times (asks for the keyword only if one is set)
   let taps = 0, tapT = null;
   $("hdr").addEventListener("click", () => {
     taps++; clearTimeout(tapT); tapT = setTimeout(() => (taps = 0), 2500);
     if (taps < 5) return;
     taps = 0;
+    if (!CR.keyword) return openCard();
     $("aboutKey").value = ""; $("aboutErr").textContent = "";
     $("aboutAsk").classList.remove("hidden"); $("aboutCredit").classList.add("hidden"); $("aboutOk").classList.remove("hidden");
     $("aboutDialog").showModal(); $("aboutKey").focus();

@@ -15,11 +15,12 @@ window.APP_CONFIG = {
   photoMaxSide: 1000,   // px, longest side
   photoQuality: 0.6,    // JPEG quality 0-1
 
-  // Creator credit. Hidden by default: tap the blue title bar 5 times, enter the keyword,
-  // and the credit card is shown. Not printed in the Excel report.
+  // Creator credit. Shown at the bottom of the app and from Settings > About & Suggestions.
+  // Not printed in the Excel report. Set a keyword only if the card should be hidden behind
+  // 5 taps on the title bar (then also set showFooter: false).
   // NOTE: this file is public, so the keyword is a convenience, not a security lock.
   credit: {
-    keyword: "CHANGE-ME",          // case-insensitive
+    keyword: "",                   // "" = no keyword needed
     heading: "Designed & Developed by",
     name: "Ahsanul Haque",
     role: "Manager - Production",
@@ -29,7 +30,7 @@ window.APP_CONFIG = {
     phone: "+880 1844-665035",     // "" = hide Call and WhatsApp buttons
     whatsapp: true,                // show WhatsApp button for the same number
     email: "",                     // e.g. "name@company.com"; "" = hide
-    showFooter: false              // true = also show a small "Developed by" line at the bottom of the app
+    showFooter: true               // show "Designed & Developed by" at the bottom of the app
   },
 
   // Buildings in alphabetical order. Floors stay in the order given (physical order).
