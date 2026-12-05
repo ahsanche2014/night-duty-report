@@ -41,8 +41,15 @@
     if (d.getHours() < 8) d.setDate(d.getDate() - 1); // after midnight still counts as the night it started
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
+  // Profile: set once on first open, saved on this phone. Pre-fills Duty Officer on every new report.
+  const getProfile = () => ls.get("ndr-profile", null);
+  function profileName() {
+    const p = getProfile();
+    if (!p || !p.name) return ls.get("ndr-officer", "");
+    return p.designation ? `${p.name} (${p.designation})` : p.name;
+  }
   function blankReport() {
-    return { officer: ls.get("ndr-officer", ""), date: todayISO(), team: "", findings: [], changedAt: 0, exportedAt: 0 };
+    return { officer: profileName(), date: todayISO(), team: "", findings: [], changedAt: 0, exportedAt: 0 };
   }
   let state = blankReport();
 
@@ -97,19 +104,31 @@
   }
 
   // ---------------- Buildings: built-in (config.js) + user's own (saved on phone) ----------------
-  // custom = { buildings: [{name, floors}], extraFloors: {builtInName: [floors]}, hideBuiltIn: bool }
-  let custom = Object.assign({ buildings: [], extraFloors: {}, hideBuiltIn: false }, ls.get("ndr-custom", {}));
+  // custom = {
+  //   buildings: [{name, floors}]          buildings added by the user
+  //   extraFloors: {builtInName: [floor]}  floors the user added to built-in buildings
+  //   hiddenB: [builtInName]               built-in buildings the user removed (restorable)
+  //   hiddenF: {builtInName: [floor]}      built-in floors the user removed (restorable)
+  //   removed: [{name, floors}]            user-added buildings that were removed (restorable)
+  // }
+  let custom = Object.assign({ buildings: [], extraFloors: {}, hiddenB: [], hiddenF: {}, removed: [] }, ls.get("ndr-custom", {}));
+  if (custom.hideBuiltIn) { custom.hiddenB = CFG.buildings.map((b) => b.name); delete custom.hideBuiltIn; } // old setting
   const saveCustom = () => ls.set("ndr-custom", custom);
   const isBuiltIn = (name) => CFG.buildings.some((b) => b.name === name);
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
   function allBuildings() {
     const out = [];
-    if (!custom.hideBuiltIn) {
-      for (const b of CFG.buildings) {
-        out.push({ name: b.name, builtIn: true, floors: [...b.floors, ...(custom.extraFloors[b.name] || [])] });
-      }
+    for (const b of CFG.buildings) {
+      if (custom.hiddenB.includes(b.name)) continue;
+      const hid = custom.hiddenF[b.name] || [];
+      out.push({ name: b.name, builtIn: true,
+        floors: [...b.floors.filter((f) => !hid.includes(f)), ...(custom.extraFloors[b.name] || [])] });
     }
     for (const b of custom.buildings) out.push({ name: b.name, builtIn: false, floors: [...b.floors] });
-    return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+    return out.sort(byName);
+  }
+  function removedBuildings() {
+    return [...custom.hiddenB.map((n) => ({ name: n, builtIn: true })), ...custom.removed.map((b) => ({ name: b.name, builtIn: false }))].sort(byName);
   }
   const findB = (name) => allBuildings().find((b) => b.name === name);
   const bIndex = (name) => { const i = allBuildings().findIndex((b) => b.name === name); return i < 0 ? 999 : i; };
@@ -124,11 +143,20 @@
         fIndex(a.f.building, a.f.floor) - fIndex(b.f.building, b.f.floor) || a.i - b.i)
       .map((x) => x.f);
   }
+  function restoreBuilding(name) {
+    if (custom.hiddenB.includes(name)) custom.hiddenB = custom.hiddenB.filter((n) => n !== name);
+    else {
+      const r = custom.removed.find((b) => b.name === name); if (!r) return;
+      custom.removed = custom.removed.filter((b) => b !== r); custom.buildings.push(r);
+    }
+    saveCustom();
+  }
   function addBuilding(name) {
     name = clean(name);
     if (!name) return "Enter a building name.";
-    if (allBuildings().some((b) => same(b.name, name)) || CFG.buildings.some((b) => same(b.name, name)))
-      return "This building already exists.";
+    if (allBuildings().some((b) => same(b.name, name))) return "This building already exists.";
+    const gone = removedBuildings().find((b) => same(b.name, name)); // typed a removed name: bring it back
+    if (gone) { restoreBuilding(gone.name); return null; }
     custom.buildings.push({ name, floors: [] }); saveCustom(); return null;
   }
   function addFloor(bName, floor) {
@@ -136,9 +164,28 @@
     if (!floor) return "Enter a floor / area name.";
     const b = findB(bName); if (!b) return "Select a building first.";
     if (b.floors.some((f) => same(f, floor))) return "This floor already exists in " + bName + ".";
-    if (isBuiltIn(bName)) (custom.extraFloors[bName] = custom.extraFloors[bName] || []).push(floor);
-    else custom.buildings.find((x) => x.name === bName).floors.push(floor);
+    if (isBuiltIn(bName)) {
+      const hid = custom.hiddenF[bName] || [], h = hid.find((f) => same(f, floor));
+      if (h) custom.hiddenF[bName] = hid.filter((f) => f !== h); // bring back a removed built-in floor
+      else (custom.extraFloors[bName] = custom.extraFloors[bName] || []).push(floor);
+    } else custom.buildings.find((x) => x.name === bName).floors.push(floor);
     saveCustom(); return null;
+  }
+  function removeFloor(bName, floor) {
+    if (isBuiltIn(bName)) {
+      const extra = custom.extraFloors[bName] || [];
+      if (extra.includes(floor)) custom.extraFloors[bName] = extra.filter((f) => f !== floor);
+      else (custom.hiddenF[bName] = custom.hiddenF[bName] || []).push(floor);
+    } else { const cb = custom.buildings.find((x) => x.name === bName); cb.floors = cb.floors.filter((f) => f !== floor); }
+    saveCustom();
+  }
+  function removeBuilding(bName) {
+    if (isBuiltIn(bName)) custom.hiddenB.push(bName);
+    else {
+      const cb = custom.buildings.find((x) => x.name === bName);
+      custom.buildings = custom.buildings.filter((x) => x !== cb); custom.removed.push(cb);
+    }
+    saveCustom();
   }
 
   // ---------------- Render list ----------------
@@ -291,67 +338,87 @@
   });
 
   // ---------------- Manage buildings & floors ----------------
+  // Every building and floor can be added or removed. Removed buildings go to a "Removed" list
+  // and can be restored with one tap. Items used in the current report cannot be removed.
   function renderManage() {
-    const used = new Set(state.findings.map((f) => f.building + "|" + (f.floor || "")));
+    const usedF = new Set(state.findings.map((f) => f.building + "|" + (f.floor || "")));
     const usedB = new Set(state.findings.map((f) => f.building));
-    $("mHide").checked = !!custom.hideBuiltIn;
     const rows = allBuildings().map((b) => {
-      const mine = b.builtIn ? (custom.extraFloors[b.name] || []) : b.floors;
-      const chips = b.floors.map((f) => {
-        const own = mine.includes(f);
-        return `<span class="chip ${own ? "own" : ""}">${esc(f)}${own && !used.has(b.name + "|" + f)
-          ? ` <button class="chip-x" data-dfloor="${esc(f)}" data-b="${esc(b.name)}" aria-label="Delete floor">×</button>` : ""}</span>`;
-      }).join("") || '<span class="muted">No floors</span>';
+      const chips = b.floors.map((f) => `<span class="chip">${esc(f)}<button class="chip-x" data-dfloor="${esc(f)}"
+        data-b="${esc(b.name)}" data-used="${usedF.has(b.name + "|" + f) ? 1 : ""}" aria-label="Remove floor ${esc(f)}">×</button></span>`).join("")
+        || '<span class="muted sm">No floors</span>';
       return `<div class="mrow">
         <div class="mhead"><b>${esc(b.name)}</b>
-          <span class="tag ${b.builtIn ? "" : "own"}">${b.builtIn ? "Built-in" : "Added by you"}</span></div>
-        <div class="chips">${chips}</div>
-        <div class="mact">
-          <button class="btn-secondary sm" data-afloor="${esc(b.name)}">+ Floor</button>
-          ${!b.builtIn ? (usedB.has(b.name) ? '<span class="muted sm">In use in current report</span>'
-            : `<button class="btn-ghost sm danger" data-dbuild="${esc(b.name)}">Delete building</button>`) : ""}
-        </div></div>`;
+          <button class="btn-ghost sm danger" data-dbuild="${esc(b.name)}" data-used="${usedB.has(b.name) ? 1 : ""}">Remove</button></div>
+        <div class="chips">${chips}<button class="chip add" data-afloor="${esc(b.name)}">+ Floor</button></div>
+      </div>`;
     }).join("");
-    $("mList").innerHTML = rows || '<div class="empty">No buildings. Add your own below, or show the built-in list.</div>';
+    $("mList").innerHTML = rows || '<div class="empty">No buildings in the list. Add one below, or restore removed ones.</div>';
+    const gone = removedBuildings();
+    $("mRemovedWrap").classList.toggle("hidden", !gone.length);
+    $("mRemoved").innerHTML = gone.map((b) => `<div class="rrow"><span>${esc(b.name)}</span>
+      <button class="btn-secondary sm" data-restore="${esc(b.name)}">↺ Restore</button></div>`).join("");
+    const changed = custom.hiddenB.length || Object.values(custom.hiddenF).some((x) => x.length);
+    $("mReset").classList.toggle("hidden", !changed);
+    $("mClearAll").classList.toggle("hidden", !allBuildings().some((b) => b.builtIn));
   }
   $("manageBtn").addEventListener("click", () => { renderManage(); $("mErr").textContent = ""; $("mDialog").showModal(); });
   $("mClose").addEventListener("click", () => $("mDialog").close());
-  $("mHide").addEventListener("change", () => { custom.hideBuiltIn = $("mHide").checked; saveCustom(); renderManage(); });
   $("mAdd").addEventListener("click", () => {
     const name = $("mName").value, floors = $("mFloors").value.split(",").map(clean).filter(Boolean);
     const err = addBuilding(name); if (err) return ($("mErr").textContent = err);
-    for (const f of floors) addFloor(clean(name), f);
+    const real = findB(clean(name)) ? clean(name) : allBuildings().find((b) => same(b.name, clean(name))).name;
+    for (const f of floors) addFloor(real, f);
     $("mName").value = ""; $("mFloors").value = ""; $("mErr").textContent = ""; renderManage(); toast("Building added");
+  });
+  $("mRemoved").addEventListener("click", (e) => {
+    const r = e.target.closest("[data-restore]"); if (!r) return;
+    restoreBuilding(r.dataset.restore); renderManage(); toast(r.dataset.restore + " restored");
+  });
+  $("mReset").addEventListener("click", async () => {
+    if (!(await ask({ title: "Restore original list?", ok: "Restore",
+      message: "All built-in buildings and floors that you removed will come back. Buildings and floors you added stay." }))) return;
+    custom.hiddenB = []; custom.hiddenF = {}; saveCustom(); renderManage(); toast("Original list restored");
+  });
+  $("mClearAll").addEventListener("click", async () => {
+    const used = CFG.buildings.filter((b) => state.findings.some((f) => f.building === b.name)).map((b) => b.name);
+    if (used.length) return toast("Some built-in buildings are used in the current report.", 3500);
+    if (!(await ask({ title: "Remove all built-in buildings?", ok: "Continue", danger: true,
+      message: "Use this if your factory has different buildings. You can bring them back any time with <b>Restore original list</b>." }))) return;
+    if (!(await ask({ title: "Confirm", ok: "Remove all", danger: true, phrase: "REMOVE",
+      message: "Type the word below to remove all built-in buildings from this phone." }))) return;
+    custom.hiddenB = CFG.buildings.map((b) => b.name); saveCustom(); renderManage(); toast("Built-in buildings removed");
   });
   $("mList").addEventListener("click", async (e) => {
     const af = e.target.closest("[data-afloor]"), df = e.target.closest("[data-dfloor]"), db = e.target.closest("[data-dbuild]");
     if (af) {
       const row = af.closest(".mrow");
-      if (row.querySelector(".finline")) return;
-      row.insertAdjacentHTML("beforeend", `<div class="finline"><input type="text" placeholder="Floor / area name">
+      if (row.querySelector(".finline")) return row.querySelector(".finline input").focus();
+      row.insertAdjacentHTML("beforeend", `<div class="finline"><input type="text" maxlength="60" placeholder="New floor / area name">
         <button class="btn-primary sm">Add</button></div>`);
       const inp = row.querySelector(".finline input"); inp.focus();
-      const go = () => { const err = addFloor(af.dataset.afloor, inp.value); if (err) return toast(err); renderManage(); };
+      const go = () => { const err = addFloor(af.dataset.afloor, inp.value); if (err) return toast(err); renderManage(); toast("Floor added"); };
       row.querySelector(".finline button").onclick = go;
       inp.onkeydown = (ev) => { if (ev.key === "Enter") go(); };
     }
     if (df) {
       const b = df.dataset.b, f = df.dataset.dfloor;
-      if (!(await ask({ title: "Delete floor?", danger: true, ok: "Delete",
-        message: `Remove <b>${esc(f)}</b> from <b>${esc(b)}</b>?` }))) return;
-      if (isBuiltIn(b)) custom.extraFloors[b] = (custom.extraFloors[b] || []).filter((x) => x !== f);
-      else { const cb = custom.buildings.find((x) => x.name === b); cb.floors = cb.floors.filter((x) => x !== f); }
-      saveCustom(); renderManage(); toast("Floor deleted");
+      if (df.dataset.used) return toast(`"${f}" is used in the current report. Delete or edit that finding first.`, 4000);
+      if (!(await ask({ title: "Remove floor?", danger: true, ok: "Remove",
+        message: `Remove <b>${esc(f)}</b> from <b>${esc(b)}</b>?<br><span class="muted sm">To bring it back, add the same floor name again.</span>` }))) return;
+      removeFloor(b, f); renderManage(); toast("Floor removed");
     }
     if (db) {
-      const b = db.dataset.dbuild, cb = custom.buildings.find((x) => x.name === b);
-      // Step 1: confirm. Step 2: type DELETE.
-      if (!(await ask({ title: "Delete building?", danger: true, ok: "Continue",
-        message: `<b>${esc(b)}</b> and its ${cb.floors.length} floor(s) will be removed from your list.` }))) return;
-      if (!(await ask({ title: "Confirm delete", danger: true, ok: "Delete building", phrase: "DELETE",
-        message: `This cannot be undone. Type the word below to delete <b>${esc(b)}</b>.` }))) return;
-      custom.buildings = custom.buildings.filter((x) => x.name !== b);
-      saveCustom(); renderManage(); toast("Building deleted");
+      const b = db.dataset.dbuild;
+      if (db.dataset.used) return toast(`"${b}" is used in the current report. Delete or edit those findings first.`, 4000);
+      const n = findB(b).floors.length;
+      // Step 1: confirm. Step 2: type REMOVE. Always restorable from the Removed list.
+      if (!(await ask({ title: "Remove building?", danger: true, ok: "Continue",
+        message: `<b>${esc(b)}</b> (${n} floor${n === 1 ? "" : "s"}) will be removed from the list.<br>` +
+          `<span class="muted sm">It moves to "Removed buildings" and can be restored any time.</span>` }))) return;
+      if (!(await ask({ title: "Confirm remove", danger: true, ok: "Remove building", phrase: "REMOVE",
+        message: `Type the word below to remove <b>${esc(b)}</b>.` }))) return;
+      removeBuilding(b); renderManage(); toast(b + " removed");
     }
   });
 
@@ -642,6 +709,60 @@
   $("aboutKey").addEventListener("keydown", (e) => { if (e.key === "Enter") checkKey(); });
   $("aboutClose").addEventListener("click", () => $("aboutDialog").close());
 
+  // ---------------- Profile (first-time setup) ----------------
+  function renderProfile() {
+    const p = getProfile();
+    $("profileLine").innerHTML = p && p.name
+      ? `👤 <b>${esc(p.name)}</b>${p.designation ? " · " + esc(p.designation) : ""}` : "👤 No profile yet";
+  }
+  function openProfile(first) {
+    const p = getProfile() || {};
+    $("pTitle").textContent = first ? "Welcome! Set up your profile" : "My Profile";
+    $("pIntro").classList.toggle("hidden", !first);
+    $("pName").value = p.name || ls.get("ndr-officer", ""); $("pDesig").value = p.designation || "";
+    $("pErr").textContent = ""; $("pDialog").showModal();
+  }
+  $("pDialog").addEventListener("cancel", (e) => { if (!getProfile()) e.preventDefault(); });
+  $("pSave").addEventListener("click", () => {
+    const name = clean($("pName").value), designation = clean($("pDesig").value);
+    if (!name) return ($("pErr").textContent = "Enter your name.");
+    const old = profileName();
+    ls.set("ndr-profile", { name, designation });
+    // update the current report only if it still shows the old/empty name
+    if (!state.officer.trim() || state.officer === old) { state.officer = profileName(); fillHeader(); save(true); }
+    $("pDialog").close(); renderProfile(); toast("Profile saved on this phone");
+  });
+  $("profileBtn").addEventListener("click", () => openProfile(false));
+
+  // ---------------- Settings backup (move to a new phone / after clearing browser) ----------------
+  $("backupBtn").addEventListener("click", async () => {
+    const data = { app: "control-duty-report", version: 1, savedAt: new Date().toISOString(),
+      profile: getProfile(), custom };
+    const who = ((getProfile() || {}).name || "user").replace(/[^\w]+/g, "_");
+    const file = new File([JSON.stringify(data, null, 1)], `ControlDuty_Settings_${who}.json`, { type: "application/json" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: "Control Duty settings backup" }); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove(); toast("Backup file saved. Keep it safe (e.g. send to yourself).", 4000);
+  });
+  $("loadBtn").addEventListener("click", () => $("loadInput").click());
+  $("loadInput").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    let data;
+    try { data = JSON.parse(await f.text()); } catch (err) { return toast("This is not a valid backup file.", 3500); }
+    if (!data || data.app !== "control-duty-report" || !data.custom) return toast("This is not a Control Duty backup file.", 3500);
+    if (!(await ask({ title: "Load backup?", ok: "Load",
+      message: `Profile and buildings/floors on this phone will be replaced with the backup` +
+        `${data.profile && data.profile.name ? " of <b>" + esc(data.profile.name) + "</b>" : ""}.<br>` +
+        `<span class="muted sm">The current report is not changed.</span>` }))) return;
+    custom = Object.assign({ buildings: [], extraFloors: {}, hiddenB: [], hiddenF: {}, removed: [] }, data.custom);
+    saveCustom();
+    if (data.profile && data.profile.name) ls.set("ndr-profile", data.profile);
+    renderProfile(); toast("Backup loaded");
+  });
+
   // ---------------- Boot ----------------
   (async () => {
     try {
@@ -649,7 +770,8 @@
       if (d && d.findings) state = Object.assign(blankReport(), d);
       await refreshRestore();
     } catch (e) { toast("Storage unavailable: data will not be auto-saved."); }
-    fillHeader(); render();
+    fillHeader(); render(); renderProfile();
+    if (!getProfile()) openProfile(true);
   })();
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {

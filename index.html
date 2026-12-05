@@ -93,13 +93,21 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
   .chip { font-size: 13px; background: #eef1f5; border-radius: 14px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 4px; }
   .chip.own { background: #e6f4ea; }
-  .chip-x { background: none; padding: 0 2px; color: var(--danger); font-size: 16px; line-height: 1; }
+  .chip-x { background: none; padding: 0 0 0 6px; color: var(--danger); font-size: 18px; line-height: 1; min-width: 24px; min-height: 24px; }
+  .chip.add { background: #fff; border: 1px dashed var(--brand-2); color: var(--brand); font-weight: 600; padding: 4px 12px; border-radius: 14px; }
+  .help { background: #f5f8fc; border-radius: 8px; padding: 8px 10px; }
+  .removed { border-top: 1px solid var(--line); margin-top: 12px; }
+  .removed h3, .madd h3 { font-size: 14px; margin: 12px 0 6px; color: var(--brand); }
+  .rrow { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .mtools { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; display: grid; gap: 6px; }
   .mact { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .finline { display: flex; gap: 6px; margin-top: 8px; }
   .finline input { flex: 1; padding: 8px 10px; }
   .madd { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px; }
   .madd h3 { font-size: 14px; margin: 10px 0 0; color: var(--brand); }
   #askMsg { margin: 12px 0 4px; }
+  .profile-row { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: #f5f8fc; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
   .credit { padding: 6px 0 0; }
   .sig-head { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
   .sig { display: flex; gap: 14px; align-items: center; }
@@ -146,9 +154,19 @@
 
   <section class="card">
     <h2>3. Settings</h2>
+    <div class="profile-row"><span id="profileLine"></span>
+      <button id="profileBtn" class="btn-secondary sm">Edit</button></div>
     <button id="manageBtn" class="btn-secondary btn-block">⚙ Buildings &amp; Floors (add your own)</button>
     <div style="height:8px"></div>
     <button id="restoreBtn" class="btn-secondary btn-block hidden">↺ Restore previous report</button>
+    <div style="height:8px"></div>
+    <div class="row">
+      <button id="backupBtn" class="btn-secondary sm">⬆ Backup my settings</button>
+      <button id="loadBtn" class="btn-secondary sm">⬇ Load backup</button>
+    </div>
+    <input id="loadInput" type="file" accept=".json,application/json" class="hidden">
+    <p class="muted sm" style="margin:6px 2px 0">Your profile and building list are saved only on this phone.
+      Backup is useful when you change phone or clear the browser.</p>
     <div style="height:8px"></div>
     <button id="newBtn" class="btn-danger btn-block">Start New Report</button>
     <div class="status" id="saveStatus"></div>
@@ -200,6 +218,20 @@
   </form>
 </dialog>
 
+<dialog id="pDialog">
+  <div class="d-head" id="pTitle">My Profile</div>
+  <div class="d-body">
+    <p id="pIntro" class="muted sm help">One-time setup. Your name is filled in automatically on every report.
+      Saved only on this phone, no account or password needed.</p>
+    <label for="pName">Your Name</label>
+    <input id="pName" type="text" maxlength="60" autocomplete="name" placeholder="e.g. Md. Rahim Uddin">
+    <label for="pDesig">Designation <span class="hint">(optional)</span></label>
+    <input id="pDesig" type="text" maxlength="60" placeholder="e.g. Asst. Manager, Production">
+    <div class="err" id="pErr"></div>
+  </div>
+  <div class="d-foot"><button type="button" class="btn-primary" id="pSave">Save</button></div>
+</dialog>
+
 <dialog id="askDialog">
   <div class="d-head" id="askTitle"></div>
   <div class="d-body">
@@ -218,9 +250,13 @@
 <dialog id="mDialog">
   <div class="d-head">Buildings &amp; Floors</div>
   <div class="d-body">
-    <p class="muted sm">Built-in list comes with the app. Anything you add is saved only on this phone.</p>
-    <label class="check"><input type="checkbox" id="mHide"> Hide built-in buildings (use only my own list)</label>
+    <p class="muted sm help">Tap <b>×</b> to remove a floor, <b>Remove</b> to remove a building, <b>+ Floor</b> to add a floor.
+      Removed buildings can be restored. Changes are saved on this phone only.</p>
     <div id="mList"></div>
+    <div id="mRemovedWrap" class="removed hidden">
+      <h3>Removed buildings</h3>
+      <div id="mRemoved"></div>
+    </div>
     <div class="madd">
       <h3>Add a building</h3>
       <label for="mName">Building name</label>
@@ -229,6 +265,10 @@
       <input id="mFloors" type="text" placeholder="e.g. Ground Floor, 1st Floor, Store">
       <div class="err" id="mErr"></div>
       <button type="button" class="btn-primary btn-block" id="mAdd" style="margin-top:10px">+ Add Building</button>
+    </div>
+    <div class="mtools">
+      <button type="button" class="btn-secondary btn-block hidden" id="mReset">↺ Restore original list</button>
+      <button type="button" class="btn-ghost btn-block danger hidden" id="mClearAll">Remove all built-in buildings (other factory)</button>
     </div>
   </div>
   <div class="d-foot"><button type="button" class="btn-secondary" id="mClose">Done</button></div>

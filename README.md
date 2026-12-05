@@ -5,6 +5,9 @@ and generate a one-sheet Excel report (photos embedded) to share on WhatsApp.
 
 - Everything runs on the phone: no server, no database, no login.
 - Works offline after the first open. Drafts auto-save on the phone (IndexedDB).
+- First open: one-time profile (name, designation), pre-fills every report. No login or server.
+- Each user can add or remove buildings and floors; changes stay on that phone only. Removed items can be restored.
+- Settings backup file (profile + building list) to move to a new phone.
 - Photos are compressed to ~100 KB each so the Excel stays WhatsApp-friendly.
 
 ## Change buildings / floors
