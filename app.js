@@ -1,4 +1,4 @@
-/* Night Duty Report - all processing runs on the phone. No server. */
+/* Control Duty Report - all processing runs on the phone. No server. */
 (function () {
   "use strict";
   const CFG = window.APP_CONFIG;
@@ -521,7 +521,7 @@
 
     const buf = await wb.xlsx.writeBuffer();
     const safe = state.officer.trim().replace(/[^\w\- ]+/g, "").replace(/\s+/g, "_").slice(0, 30) || "Officer";
-    const name = `Night_Duty_Report_${state.date}_${safe}.xlsx`;
+    const name = `Control_Duty_Report_${state.date}_${safe}.xlsx`;
     return new File([buf], name, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   }
 
@@ -549,7 +549,7 @@
   // phone's share menu with the Excel attached; the user taps WhatsApp or the mail app there.
   async function shareFile(via) {
     const file = await makeFile(); if (!file) return;
-    const subject = `Night Duty Report - ${fmtDate(state.date)} - ${state.officer.trim()}`;
+    const subject = `Control Duty Report - ${fmtDate(state.date)} - ${state.officer.trim()}`;
     const body = `${subject}\n${state.findings.length} findings. Excel report attached.`;
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       toast(via === "mail" ? "Select Gmail / Outlook / Mail" : "Select WhatsApp", 3000);
@@ -611,7 +611,7 @@
         </div>
       </div>`;
     const em = (CR.email || "").trim(), ph = (CR.phone || "").trim(), digits = ph.replace(/[^\d]/g, "");
-    const subj = encodeURIComponent("Night Duty Report app: suggestion / feature request");
+    const subj = encodeURIComponent("Control Duty Report app: suggestion / feature request");
     if (em || ph) {
       h += `<div class="contact"><div class="cnote">${esc(CR.contactNote || "")}</div>` +
         (ph ? `<a class="cbtn" href="tel:+${digits}">📞 Call ${esc(ph)}</a>` : "") +

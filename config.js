@@ -5,7 +5,7 @@
 // =====================================================================
 
 window.APP_CONFIG = {
-  reportTitle: "Night Control Duty - Housekeeping Report",
+  reportTitle: "Control Duty - Housekeeping Report",
   companyName: "", // optional, shown above the title in Excel
 
   // Photos placed side by side in one Excel row. Extra photos go to the next row.

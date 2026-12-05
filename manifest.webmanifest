@@ -1,6 +1,6 @@
 {
-  "name": "Night Duty Report",
-  "short_name": "Night Duty",
+  "name": "Control Duty Report",
+  "short_name": "Control Duty",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

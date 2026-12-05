@@ -1,6 +1,6 @@
-# Night Duty Report (PWA)
+# Control Duty Report (PWA)
 
-Phone app for night control duty officers to log building-wise housekeeping findings with photos
+Phone app for control duty officers to log building-wise housekeeping findings with photos
 and generate a one-sheet Excel report (photos embedded) to share on WhatsApp.
 
 - Everything runs on the phone: no server, no database, no login.
