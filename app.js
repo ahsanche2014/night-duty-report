@@ -316,11 +316,15 @@
     $(inp).addEventListener("change", async (e) => {
       const files = [...e.target.files]; e.target.value = "";
       if (!files.length) return;
-      busy(true, "Processing photos...");
-      try {
-        for (const file of files) editing.photos.push(await compress(file));
-      } catch (err) { $("fErr").textContent = "Could not read a photo: " + err.message; }
+      $("fErr").textContent = "";
+      const failed = [];
+      for (let i = 0; i < files.length; i++) {
+        busy(true, `Processing photo ${i + 1} of ${files.length}...`);
+        try { editing.photos.push(await compress(files[i])); renderThumbs(); }
+        catch (err) { failed.push(`${files[i].name || "photo"}: ${err.message}`); }
+      }
       busy(false); renderThumbs();
+      if (failed.length) $("fErr").textContent = `${failed.length} photo(s) could not be added. ` + failed.join("; ");
     });
   }
   $("fForm").addEventListener("submit", async (e) => {
@@ -423,20 +427,57 @@
   });
 
   // ---------------- Photo compression ----------------
-  function loadImg(file) {
+  // Photos from the gallery can be in formats the browser cannot open directly (e.g. HEIC on
+  // Samsung and other Android phones), or very large (50-200 MP). Try the fastest decoder first,
+  // then the image element, then convert HEIC to JPEG. Each photo is handled on its own.
+  function loadImg(blob) {
     return new Promise((res, rej) => {
-      const url = URL.createObjectURL(file), img = new Image();
+      const url = URL.createObjectURL(blob), img = new Image();
       img.onload = () => { URL.revokeObjectURL(url); res(img); };
-      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error(file.name || "image")); };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("cannot open image")); };
       img.src = url;
     });
   }
+  async function isHeic(file) {
+    if (/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name || "")) return true;
+    try {
+      const head = new TextDecoder("ascii").decode(await file.slice(4, 12).arrayBuffer());
+      return /^ftyp(heic|heix|hevc|hevx|heim|heis|mif1|msf1)/.test(head);
+    } catch (e) { return false; }
+  }
+  let heicLib = null;
+  function loadHeicLib() {
+    if (window.heic2any) return Promise.resolve();
+    if (!heicLib) heicLib = new Promise((res, rej) => {
+      const s = document.createElement("script"); s.src = "vendor/heic2any.min.js?v=0.0.4";
+      s.onload = res; s.onerror = () => { heicLib = null; rej(new Error("HEIC converter not available offline")); };
+      document.head.appendChild(s);
+    });
+    return heicLib;
+  }
+  async function decode(file) {
+    if (window.createImageBitmap) {
+      try { return await createImageBitmap(file, { imageOrientation: "from-image" }); }
+      catch (e) { /* not supported for this file or browser */ }
+    }
+    try { return await loadImg(file); }
+    catch (e) { /* fall through */ }
+    if (await isHeic(file)) {
+      await loadHeicLib();
+      const out = await window.heic2any({ blob: file, toType: "image/jpeg", quality: 0.8 });
+      return loadImg(Array.isArray(out) ? out[0] : out);
+    }
+    throw new Error("unsupported photo format" + (file.type ? " (" + file.type + ")" : ""));
+  }
   async function compress(file) {
-    const img = await loadImg(file); // browsers apply EXIF rotation automatically
-    const s = Math.min(1, CFG.photoMaxSide / Math.max(img.naturalWidth, img.naturalHeight));
-    const w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
+    const img = await decode(file);
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    if (!iw || !ih) throw new Error("empty image");
+    const s = Math.min(1, CFG.photoMaxSide / Math.max(iw, ih));
+    const w = Math.round(iw * s), h = Math.round(ih * s);
     const c = document.createElement("canvas"); c.width = w; c.height = h;
     const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+    if (img.close) img.close();
     return { data: c.toDataURL("image/jpeg", CFG.photoQuality), w, h };
   }
 
